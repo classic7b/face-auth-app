@@ -8,67 +8,115 @@ import { saveFaceUser } from "../lib/supabase";
 type Step = "name" | "scanning" | "saving" | "done" | "error";
 
 export default function RegisterPage() {
-  const [step, setStep] = useState<Step>("name");
-  const [name, setName] = useState("");
+  const [step, setStep]               = useState<Step>("name");
+  const [name, setName]               = useState("");
   const [faceDetected, setFaceDetected] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
+  const [errorMsg, setErrorMsg]       = useState("");
 
-  const handleNameSubmit = () => {
-    if (name.trim().length < 2) return;
-    setStep("scanning");
-  };
+  const handleNameSubmit = () => { if (name.trim().length >= 2) setStep("scanning"); };
 
   const handleDescriptor = async (descriptor: Float32Array) => {
     setStep("saving");
     const { error } = await saveFaceUser(name.trim(), descriptor);
-    if (error) {
-      setErrorMsg(error);
-      setStep("error");
-    } else {
-      setStep("done");
-    }
+    if (error) { setErrorMsg(error); setStep("error"); }
+    else setStep("done");
   };
 
+  // ── 풀스크린 스캔 화면 ────────────────────────────────────────────────────
+  if (step === "scanning") {
+    return (
+      <div className="fixed inset-0 bg-black">
+        {/* 카메라 꽉 채움 */}
+        <FaceDetector
+          mode="register"
+          onFaceDetected={setFaceDetected}
+          onDescriptor={handleDescriptor}
+        />
+
+        {/* 상단 헤더 오버레이 */}
+        <div className="absolute top-0 left-0 right-0 pt-safe">
+          <div className="flex items-center justify-between px-5 pt-12 pb-4 bg-gradient-to-b from-black/60 to-transparent">
+            <button
+              onClick={() => setStep("name")}
+              className="w-9 h-9 rounded-full bg-white/10 backdrop-blur-sm flex items-center justify-center"
+            >
+              <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+              </svg>
+            </button>
+            <div className="text-center">
+              <p className="text-white font-semibold text-sm">{name}님 얼굴 등록</p>
+              <p className="text-white/50 text-xs mt-0.5">정면을 바라봐 주세요</p>
+            </div>
+            <div className="w-9" />
+          </div>
+        </div>
+
+        {/* 하단 안내 오버레이 */}
+        <div className="absolute bottom-0 left-0 right-0 pb-10">
+          <div className="mx-4 mb-16">
+            <div className={`rounded-2xl px-4 py-3 backdrop-blur-md border text-center transition-all duration-300 ${
+              faceDetected
+                ? "bg-blue-500/30 border-blue-400/50"
+                : "bg-black/40 border-white/10"
+            }`}>
+              <p className="text-white text-sm font-medium">
+                {faceDetected ? "감지됨 — 3초 후 자동 등록" : "얼굴을 화면 중앙에 위치시켜 주세요"}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── 저장 중 풀스크린 ─────────────────────────────────────────────────────
+  if (step === "saving") {
+    return (
+      <div className="fixed inset-0 bg-slate-900 flex flex-col items-center justify-center gap-5">
+        <div className="relative w-16 h-16">
+          <div className="w-16 h-16 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
+          <div className="absolute inset-2 border border-blue-300/40 border-t-transparent rounded-full animate-spin"
+            style={{ animationDirection: "reverse", animationDuration: "1.5s" }} />
+        </div>
+        <p className="text-white/70 text-base font-medium">Supabase에 저장 중...</p>
+        <p className="text-white/30 text-sm">128D 얼굴 특징값을 암호화합니다</p>
+      </div>
+    );
+  }
+
+  // ── 일반 화면 (name / done / error) ──────────────────────────────────────
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-900 to-slate-800 flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between px-5 pt-14 pb-4">
-        <Link
-          href="/"
-          className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center active:bg-white/20 transition-colors"
-        >
+        <Link href="/" className="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center active:bg-white/20">
           <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
           </svg>
         </Link>
         <span className="text-white font-semibold text-base">얼굴 등록</span>
-        <div className="w-9 h-9" />
+        <div className="w-9" />
       </div>
 
       {/* 단계 표시 */}
-      <div className="flex items-center justify-center gap-2 px-5 pb-5">
-        {(["name", "scanning", "done"] as const).map((s, i) => {
-          const steps = ["name", "scanning", "saving", "done", "error"];
-          const curIdx = steps.indexOf(step);
-          const thisIdx = ["name", "scanning", "done"].indexOf(s);
+      <div className="flex items-center justify-center gap-2 px-5 pb-6">
+        {["name","scanning","done"].map((s, i) => {
+          const cur = ["name","scanning","saving","done","error"].indexOf(step);
+          const ti  = i;
           return (
-            <div
-              key={s}
-              className={`h-1.5 rounded-full transition-all duration-500 ${
-                thisIdx === (curIdx > 2 ? 2 : curIdx)
-                  ? "w-8 bg-blue-400"
-                  : thisIdx < (curIdx > 2 ? 2 : curIdx)
-                  ? "w-4 bg-blue-400/40"
-                  : "w-4 bg-white/15"
-              }`}
-            />
+            <div key={s} className={`h-1.5 rounded-full transition-all duration-500 ${
+              ti === (cur > 2 ? 2 : cur) ? "w-8 bg-blue-400"
+              : ti < (cur > 2 ? 2 : cur) ? "w-4 bg-blue-400/40"
+              : "w-4 bg-white/15"
+            }`} />
           );
         })}
       </div>
 
       <div className="flex-1 flex flex-col px-5 gap-4">
 
-        {/* ── Step 1: 이름 입력 ── */}
+        {/* ── 이름 입력 ── */}
         {step === "name" && (
           <>
             <div className="flex justify-center py-6">
@@ -78,34 +126,27 @@ export default function RegisterPage() {
                 </svg>
               </div>
             </div>
-
             <div className="text-center mb-2">
               <h2 className="text-white text-xl font-bold mb-1">이름을 입력해 주세요</h2>
-              <p className="text-white/40 text-sm">등록 시 사용할 이름입니다</p>
+              <p className="text-white/40 text-sm">얼굴 등록 시 사용할 이름입니다</p>
             </div>
-
             <div className="bg-slate-800/60 border border-white/5 rounded-2xl p-5 flex flex-col gap-4">
               <div>
                 <label className="text-white/50 text-xs font-semibold mb-2 block">이름</label>
                 <input
                   type="text"
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleNameSubmit()}
+                  onChange={e => setName(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && handleNameSubmit()}
                   placeholder="홍길동"
                   maxLength={20}
-                  className="w-full bg-slate-700/60 border border-white/10 rounded-xl px-4 py-3 text-white text-base placeholder-white/20 outline-none focus:border-blue-400/60 focus:ring-1 focus:ring-blue-400/30 transition-all"
+                  autoFocus
+                  className="w-full bg-slate-700/60 border border-white/10 rounded-xl px-4 py-3.5 text-white text-base placeholder-white/20 outline-none focus:border-blue-400/60 focus:ring-1 focus:ring-blue-400/30 transition-all"
                 />
               </div>
-
-              <div className="bg-slate-700/40 rounded-xl p-3 flex flex-col gap-2">
-                <p className="text-white/40 text-xs font-semibold">등록 안내</p>
-                {[
-                  "밝은 환경에서 정면을 바라봐 주세요",
-                  "안경·마스크를 벗어주세요",
-                  "얼굴 감지 후 3초 카운트다운",
-                ].map((t, i) => (
-                  <div key={i} className="flex items-center gap-2">
+              <div className="bg-slate-700/40 rounded-xl p-3.5 flex flex-col gap-2">
+                {["밝은 환경에서 정면을 바라봐 주세요","안경·마스크를 벗어주세요","얼굴 감지 후 3초 카운트다운"].map((t, i) => (
+                  <div key={i} className="flex items-center gap-2.5">
                     <div className="w-4 h-4 rounded-full bg-blue-500/20 flex items-center justify-center shrink-0">
                       <span className="text-blue-400 text-[9px] font-bold">{i + 1}</span>
                     </div>
@@ -117,51 +158,7 @@ export default function RegisterPage() {
           </>
         )}
 
-        {/* ── Step 2: 얼굴 스캔 ── */}
-        {step === "scanning" && (
-          <>
-            <div className="bg-blue-500/10 border border-blue-400/20 rounded-xl p-3 flex items-center gap-2.5">
-              <svg className="w-4 h-4 text-blue-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
-              </svg>
-              <p className="text-blue-200 text-xs font-medium">
-                <span className="text-blue-300 font-bold">{name}</span>님의 얼굴을 등록합니다
-              </p>
-            </div>
-
-            <FaceDetector
-              mode="register"
-              onFaceDetected={setFaceDetected}
-              onDescriptor={handleDescriptor}
-            />
-
-            <div className={`rounded-xl p-3 flex items-center gap-2.5 border transition-all duration-300 ${
-              faceDetected
-                ? "bg-blue-500/10 border-blue-400/30"
-                : "bg-slate-800/60 border-white/5"
-            }`}>
-              <div className={`w-2 h-2 rounded-full shrink-0 ${
-                faceDetected ? "bg-blue-400 animate-pulse" : "bg-white/20"
-              }`} />
-              <p className="text-white/50 text-xs">
-                {faceDetected
-                  ? "얼굴 감지됨 — 3초 후 자동 등록됩니다"
-                  : "카메라 앞에 얼굴을 위치시켜 주세요"}
-              </p>
-            </div>
-          </>
-        )}
-
-        {/* ── Step 3: 저장 중 ── */}
-        {step === "saving" && (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 py-12">
-            <div className="w-16 h-16 border-2 border-blue-400 border-t-transparent rounded-full animate-spin" />
-            <p className="text-white/60 text-sm">Supabase에 저장 중...</p>
-            <p className="text-white/30 text-xs">얼굴 특징값 128개를 암호화합니다</p>
-          </div>
-        )}
-
-        {/* ── Step 4: 완료 ── */}
+        {/* ── 등록 완료 ── */}
         {step === "done" && (
           <>
             <div className="flex justify-center py-8">
@@ -174,14 +171,14 @@ export default function RegisterPage() {
             <div className="text-center mb-2">
               <h2 className="text-emerald-300 text-xl font-bold mb-1">등록 완료!</h2>
               <p className="text-white/40 text-sm">
-                <span className="text-white/70 font-semibold">{name}</span>님의 얼굴이 저장되었습니다
+                <span className="text-white/70 font-bold">{name}</span>님의 얼굴이 저장되었습니다
               </p>
             </div>
             <div className="bg-emerald-500/10 border border-emerald-400/20 rounded-2xl p-4 flex flex-col gap-2.5">
               {[
                 { label: "저장 위치", value: "Supabase DB" },
                 { label: "특징점 수", value: "128개 (Float32)" },
-                { label: "등록자", value: name },
+                { label: "등록자",   value: name },
               ].map(({ label, value }) => (
                 <div key={label} className="flex justify-between items-center">
                   <span className="text-emerald-300/60 text-xs">{label}</span>
@@ -192,7 +189,7 @@ export default function RegisterPage() {
           </>
         )}
 
-        {/* ── Step 5: 에러 ── */}
+        {/* ── 에러 ── */}
         {step === "error" && (
           <>
             <div className="flex justify-center py-8">
@@ -219,43 +216,29 @@ export default function RegisterPage() {
           <button
             onClick={handleNameSubmit}
             disabled={name.trim().length < 2}
-            className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold text-base py-4 rounded-2xl shadow-lg shadow-blue-900/40 active:scale-95 transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed disabled:active:scale-100"
+            className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold text-base py-4 rounded-2xl shadow-lg shadow-blue-900/40 active:scale-95 transition-all disabled:opacity-40 disabled:active:scale-100"
           >
             다음 — 얼굴 촬영
           </button>
         )}
-        {step === "scanning" && (
-          <button
-            onClick={() => setStep("name")}
-            className="w-full bg-white/5 border border-white/10 text-white/50 font-medium text-base py-4 rounded-2xl"
-          >
-            이름 변경
-          </button>
-        )}
         {step === "done" && (
           <div className="flex flex-col gap-3">
-            <Link href="/register">
-              <div
-                onClick={() => { setStep("name"); setName(""); setFaceDetected(false); }}
-                className="w-full bg-white/5 border border-white/10 text-white/50 font-medium text-base py-3.5 rounded-2xl text-center"
-              >
-                추가 등록
-              </div>
-            </Link>
+            <button
+              onClick={() => { setStep("name"); setName(""); setFaceDetected(false); }}
+              className="w-full bg-white/5 border border-white/10 text-white/50 font-medium text-base py-3.5 rounded-2xl"
+            >추가 등록</button>
             <Link href="/" className="block">
-              <div className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-bold text-base py-4 rounded-2xl text-center shadow-lg shadow-emerald-900/40 active:scale-95 transition-transform duration-150">
+              <div className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-bold text-base py-4 rounded-2xl text-center shadow-lg shadow-emerald-900/40 active:scale-95 transition-transform">
                 홈으로
               </div>
             </Link>
           </div>
         )}
-        {(step === "error") && (
+        {step === "error" && (
           <button
-            onClick={() => { setStep("scanning"); }}
-            className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold text-base py-4 rounded-2xl shadow-lg shadow-blue-900/40"
-          >
-            다시 시도
-          </button>
+            onClick={() => setStep("scanning")}
+            className="w-full bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold text-base py-4 rounded-2xl"
+          >다시 시도</button>
         )}
       </div>
     </div>
